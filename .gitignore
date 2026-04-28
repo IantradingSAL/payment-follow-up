@@ -1,0 +1,30 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python (for the optional scripts/)
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+env/
+
+# Sensitive — never commit real customer exports
+*.xlsx
+*.xls
+!data/sample_invoices.json
+
+# Local-only files
+local/
+private/
+.env
+.env.*

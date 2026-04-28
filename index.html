@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cedarwings SAS · Bloom — Collection Follow-Up</title>
+<meta name="description" content="Accounts receivable follow-up tracker for Cedarwings SAS / Bloom.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #F5F1E8;
+    --bg-card: #FBF8F1;
+    --bg-elevated: #FFFFFF;
+    --ink: #1A1F2C;
+    --ink-soft: #4A5266;
+    --ink-mute: #8A8F9C;
+    --line: #E0DACA;
+    --line-strong: #C9C0A8;
+    --accent: #2C3E50;
+    --bloom: #C4763A;
+    --red: #A62929;
+    --red-bg: #F5DBDB;
+    --amber: #B7791F;
+    --amber-bg: #F5E8C8;
+    --yellow-bg: #F5EFD4;
+    --green: #4A6B3A;
+    --green-bg: #DCE5D2;
+    --blue: #2B5780;
+    --blue-bg: #D8E3EE;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { font-feature-settings: "ss01", "tnum" 0; padding: 0; min-height: 100vh; }
+  .page { max-width: 1480px; margin: 0 auto; padding: 32px 40px 80px; }
+  .masthead { border-bottom: 1px solid var(--line-strong); padding-bottom: 24px; margin-bottom: 28px; display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: end; }
+  .logo { width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+  .brand { display: flex; flex-direction: column; gap: 6px; }
+  .brand-eyebrow { font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-mute); }
+  .brand-title { font-family: 'Fraunces', serif; font-weight: 500; font-size: 44px; letter-spacing: -0.02em; line-height: 1; color: var(--ink); font-variation-settings: "opsz" 100, "SOFT" 50; }
+  .brand-title em { font-style: italic; font-weight: 400; color: var(--bloom); }
+  .meta { font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--ink-mute); text-align: right; line-height: 1.7; }
+  .meta strong { color: var(--ink); font-weight: 500; }
+  .data-source { font-size: 10px; color: var(--ink-mute); margin-top: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line-strong); margin-bottom: 28px; }
+  .stat { background: var(--bg-card); padding: 20px 24px; }
+  .stat-label { font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-mute); margin-bottom: 8px; }
+  .stat-value { font-family: 'Fraunces', serif; font-weight: 500; font-size: 30px; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat-value.danger { color: var(--red); }
+  .stat-value.success { color: var(--green); }
+  .stat-sub { font-size: 11px; color: var(--ink-mute); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  /* UPLOAD ZONE */
+  .upload-bar { display: flex; gap: 12px; align-items: center; padding: 14px 18px; background: var(--bg-card); border: 1px dashed var(--line-strong); margin-bottom: 24px; }
+  .upload-bar.drag-over { border-color: var(--bloom); background: #F8EFE0; }
+  .upload-bar-icon { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--bloom); color: white; border-radius: 50%; font-size: 18px; }
+  .upload-bar-text { flex: 1; }
+  .upload-bar-title { font-weight: 500; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .upload-bar-sub { font-size: 11px; color: var(--ink-mute); }
+  .upload-bar-actions { display: flex; gap: 8px; }
+  /* CONTROLS */
+  .controls { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 12px; margin-bottom: 24px; align-items: center; }
+  .search { position: relative; }
+  .search input { width: 100%; padding: 11px 16px 11px 38px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--bg-card); font-family: inherit; font-size: 14px; color: var(--ink); transition: border-color 0.15s; }
+  .search input:focus { outline: none; border-color: var(--accent); }
+  .search::before { content: ''; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A8F9C' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") center/contain no-repeat; }
+  select, .btn { padding: 11px 16px; border: 1px solid var(--line-strong); background: var(--bg-card); font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; transition: all 0.15s; }
+  select:hover, .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .btn-primary:hover { background: var(--accent); border-color: var(--accent); }
+  .btn-bloom { background: var(--bloom); color: white; border-color: var(--bloom); }
+  .btn-bloom:hover { background: #A85E25; border-color: #A85E25; }
+  .btn-ghost { background: transparent; }
+  .export-group { position: relative; }
+  .export-menu { position: absolute; top: calc(100% + 4px); right: 0; background: var(--bg-elevated); border: 1px solid var(--line-strong); min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,0.12); z-index: 50; display: none; }
+  .export-menu.open { display: block; }
+  .export-menu button { display: block; width: 100%; padding: 12px 16px; border: none; background: transparent; text-align: left; font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; border-bottom: 1px solid var(--line); }
+  .export-menu button:last-child { border-bottom: none; }
+  .export-menu button:hover { background: var(--bg-card); }
+  .export-menu small { display: block; color: var(--ink-mute); font-size: 11px; margin-top: 2px; }
+  .chips { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+  .chip { padding: 6px 14px; border: 1px solid var(--line-strong); background: var(--bg-card); font-size: 12px; cursor: pointer; transition: all 0.15s; font-family: inherit; color: var(--ink-soft); border-radius: 100px; font-feature-settings: "tnum"; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .chip-count { font-family: 'Geist Mono', monospace; font-size: 10px; opacity: 0.7; margin-left: 6px; }
+  .results-info { font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--ink-mute); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; }
+  .customer-group { background: var(--bg-card); border: 1px solid var(--line-strong); margin-bottom: 16px; }
+  .customer-header { padding: 14px 20px; background: var(--accent); color: var(--bg); display: grid; grid-template-columns: 1fr auto auto; gap: 24px; align-items: center; cursor: pointer; transition: background 0.15s; }
+  .customer-header:hover { background: #1F2D3D; }
+  .customer-name { font-family: 'Fraunces', serif; font-weight: 500; font-size: 18px; letter-spacing: -0.01em; }
+  .customer-meta { font-size: 11px; opacity: 0.75; font-family: 'Geist Mono', monospace; letter-spacing: 0.05em; }
+  .customer-total { font-family: 'Fraunces', serif; font-weight: 500; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .customer-contact { padding: 12px 20px; background: var(--bg-elevated); border-bottom: 1px solid var(--line); display: flex; gap: 32px; flex-wrap: wrap; font-size: 12px; }
+  .contact-item { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); }
+  .contact-item strong { color: var(--ink-mute); font-family: 'Geist Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; }
+  .contact-item a { color: var(--ink); text-decoration: none; }
+  .contact-item a:hover { text-decoration: underline; }
+  .invoice-row { display: grid; grid-template-columns: 130px 110px 110px 90px 1fr 130px 100px 32px; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); align-items: center; cursor: pointer; transition: background 0.1s; }
+  .invoice-row:last-child { border-bottom: none; }
+  .invoice-row:hover { background: var(--bg-card); }
+  .invoice-row.expanded { background: var(--bg-card); }
+  .invoice-row.done { opacity: 0.55; }
+  .inv-num { font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--ink); font-weight: 500; }
+  .inv-date { font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; font-family: 'Geist Mono', monospace; font-size: 11px; font-weight: 500; border-radius: 2px; font-variant-numeric: tabular-nums; }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-yellow { background: var(--yellow-bg); color: var(--amber); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-gray { background: var(--line); color: var(--ink-soft); }
+  .inv-amount { font-family: 'Fraunces', serif; font-weight: 500; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+  .chevron { color: var(--ink-mute); transition: transform 0.2s; font-family: 'Geist Mono', monospace; text-align: center; }
+  .invoice-row.expanded .chevron { transform: rotate(90deg); }
+  .invoice-detail { padding: 0; max-height: 0; overflow: hidden; transition: max-height 0.25s ease; background: var(--bg-card); border-bottom: 1px solid var(--line); }
+  .invoice-detail.open { max-height: 600px; padding: 24px 20px 28px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-grid.full { grid-template-columns: 1fr; }
+  .form-field { display: flex; flex-direction: column; gap: 6px; }
+  .form-field label { font-family: 'Geist Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-mute); font-weight: 500; }
+  .form-field input, .form-field select, .form-field textarea { padding: 10px 12px; border: 1px solid var(--line-strong); background: var(--bg-elevated); font-family: inherit; font-size: 13px; color: var(--ink); transition: border-color 0.15s; }
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { outline: none; border-color: var(--accent); }
+  .form-field textarea { resize: vertical; min-height: 70px; font-family: inherit; }
+  .form-actions { display: flex; gap: 8px; align-items: center; }
+  .saved-tag { font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--green); margin-left: auto; opacity: 0; transition: opacity 0.2s; }
+  .saved-tag.show { opacity: 1; }
+  .empty { text-align: center; padding: 80px 40px; color: var(--ink-mute); background: var(--bg-card); border: 1px dashed var(--line-strong); }
+  .empty h3 { font-family: 'Fraunces', serif; font-weight: 500; font-size: 22px; margin-bottom: 8px; color: var(--ink); }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--ink); color: var(--bg); padding: 12px 20px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); transform: translateY(120%); transition: transform 0.3s; z-index: 100; }
+  .toast.show { transform: translateY(0); }
+  .toast.error { background: var(--red); }
+  /* LOADING OVERLAY */
+  .loader { position: fixed; inset: 0; background: rgba(245,241,232,0.85); display: none; align-items: center; justify-content: center; z-index: 200; }
+  .loader.show { display: flex; }
+  .loader-content { background: white; padding: 24px 32px; border: 1px solid var(--line-strong); display: flex; align-items: center; gap: 16px; }
+  .spinner { width: 24px; height: 24px; border: 2px solid var(--line); border-top-color: var(--bloom); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* FOOTER */
+  .footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); text-align: center; font-size: 11px; color: var(--ink-mute); font-family: 'Geist Mono', monospace; letter-spacing: 0.05em; }
+  .footer a { color: var(--ink-soft); text-decoration: none; }
+  .footer a:hover { color: var(--ink); }
+  @media print {
+    .controls, .chips, .upload-bar, .export-group, .form-actions, .chevron { display: none !important; }
+    .invoice-detail { max-height: none !important; padding: 16px 20px !important; }
+    body { background: white; }
+    .page { max-width: 100%; padding: 16px; }
+    .customer-group { break-inside: avoid; }
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ink-mute); }
+  @media (max-width: 1100px) {
+    .controls { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .invoice-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-grid { grid-template-columns: 1fr 1fr; }
+    .page { padding: 20px; }
+    .masthead { grid-template-columns: 1fr; text-align: left; }
+    .meta { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="logo">
+      <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="26" cy="26" r="25" fill="#FBF8F1" stroke="#C9C0A8"/>
+        <path d="M26 12 C30 18, 34 18, 34 24 C34 28, 30 30, 26 30 C22 30, 18 28, 18 24 C18 18, 22 18, 26 12 Z" fill="#C4763A"/>
+        <circle cx="26" cy="22" r="2.5" fill="#FBF8F1"/>
+        <path d="M26 30 L26 42 M22 38 L26 42 L30 38" stroke="#2C3E50" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="brand">
+      <div class="brand-eyebrow">Cedarwings SAS &nbsp;·&nbsp; Bloom &nbsp;·&nbsp; Accounts Receivable</div>
+      <h1 class="brand-title">Collection <em>Follow-Up</em></h1>
+    </div>
+    <div class="meta">
+      <span id="dataSource">Default data</span><br>
+      Generated <strong id="genDate">—</strong><br>
+      <span class="data-source">Notes autosaved locally in this browser</span>
+    </div>
+  </header>
+
+  <div class="upload-bar" id="uploadZone">
+    <div class="upload-bar-icon">↑</div>
+    <div class="upload-bar-text">
+      <div class="upload-bar-title">Load a new Zoho Books export</div>
+      <div class="upload-bar-sub">Drop the .xlsx file here, or click "Choose file". The app reads it on your device — nothing is uploaded to a server.</div>
+    </div>
+    <div class="upload-bar-actions">
+      <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+      <button class="btn btn-bloom" id="chooseFileBtn">Choose file</button>
+      <button class="btn btn-ghost" id="resetDataBtn" title="Restore the data shipped with the app">Reset data</button>
+    </div>
+  </div>
+
+  <section class="stats" id="statsStrip"></section>
+
+  <div class="controls">
+    <div class="search">
+      <input type="text" id="searchInput" placeholder="Search customer, invoice, email, phone…" autocomplete="off">
+    </div>
+    <select id="sortSelect">
+      <option value="customer">Sort: Customer A→Z</option>
+      <option value="overdue-desc">Sort: Most overdue first</option>
+      <option value="overdue-asc">Sort: Least overdue first</option>
+      <option value="amount-desc">Sort: Largest amount</option>
+      <option value="amount-asc">Sort: Smallest amount</option>
+      <option value="due-asc">Sort: Due date (oldest)</option>
+    </select>
+    <button class="btn" id="expandAllBtn">Expand all</button>
+    <button class="btn" id="resetNotesBtn" title="Clear all your saved call notes">Clear notes</button>
+    <div class="export-group">
+      <button class="btn btn-primary" id="exportBtn">Export ▾</button>
+      <div class="export-menu" id="exportMenu">
+        <button data-fmt="csv-all">CSV — All invoices<small>Includes your notes &amp; statuses</small></button>
+        <button data-fmt="csv-filtered">CSV — Current view only<small>Just what's visible right now</small></button>
+        <button data-fmt="excel">Excel (.xlsx)<small>Opens directly in Excel</small></button>
+        <button data-fmt="json">JSON backup<small>Full backup with all notes</small></button>
+        <button data-fmt="print">Print / Save as PDF<small>Browser print dialog</small></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chips" id="chipsRow"></div>
+  <div class="results-info" id="resultsInfo"></div>
+  <div id="resultsContainer"></div>
+
+  <footer class="footer">
+    Cedarwings SAS · Bloom · Collection Follow-Up &nbsp;—&nbsp; v1.0
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="loader" id="loader"><div class="loader-content"><div class="spinner"></div><div>Reading Excel file…</div></div></div>
+
+<script>
+const DEFAULT_DATA = [{"id": "INV-000953", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-000953", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 900.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000954", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-000954", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 720.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000968", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-000968", "invoiceDate": "2026-01-20", "dueDate": "2026-01-20", "daysOverdue": 98, "amount": 720.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000969", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-000969", "invoiceDate": "2026-01-20", "dueDate": "2026-01-20", "daysOverdue": 98, "amount": 720.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001116", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-001116", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 720.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001389", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-001389", "invoiceDate": "2026-03-19", "dueDate": "2026-03-19", "daysOverdue": 40, "amount": 900.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001390", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-001390", "invoiceDate": "2026-03-19", "dueDate": "2026-03-19", "daysOverdue": 40, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001434", "customer": "110 Total Dentistry", "country": "United Kingdom", "phone": "+44-7868192991", "mobile": "+44-2079987657", "email": "dr.assaker@me.com", "invoiceNumber": "INV-001434", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 720.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000612", "customer": "Alev KAYA SAHIN", "country": "France", "phone": "+33-389660116", "mobile": "+33-389660116", "email": "cabinet@orthosto.com", "invoiceNumber": "INV-000612", "invoiceDate": "2025-10-21", "dueDate": "2025-10-21", "daysOverdue": 189, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001373", "customer": "ANNADENT", "country": "France", "phone": "+33-617130643", "mobile": "+33-617130643", "email": "fanny.annadent@gmail.com", "invoiceNumber": "INV-001373", "invoiceDate": "2026-03-14", "dueDate": "2026-03-14", "daysOverdue": 45, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001496", "customer": "ANNADENT", "country": "France", "phone": "+33-617130643", "mobile": "+33-617130643", "email": "fanny.annadent@gmail.com", "invoiceNumber": "INV-001496", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001523", "customer": "ANNADENT", "country": "France", "phone": "+33-617130643", "mobile": "+33-617130643", "email": "fanny.annadent@gmail.com", "invoiceNumber": "INV-001523", "invoiceDate": "2026-04-21", "dueDate": "2026-04-21", "daysOverdue": 7, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000803", "customer": "Bouboutt Mohamed Salem", "country": "France", "phone": "+222-36305788", "mobile": "+222-36305788", "email": "bouboutt@yahoo.fr", "invoiceNumber": "INV-000803", "invoiceDate": "2025-12-08", "dueDate": "2025-12-08", "daysOverdue": 141, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001419", "customer": "Cabinet 14 juillet", "country": "France", "phone": "+33-651556717", "mobile": "+33-651556717", "email": "cabinet14juillet@gmail.com", "invoiceNumber": "INV-001419", "invoiceDate": "2026-03-30", "dueDate": "2026-03-30", "daysOverdue": 29, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001420", "customer": "Cabinet 14 juillet", "country": "France", "phone": "+33-651556717", "mobile": "+33-651556717", "email": "cabinet14juillet@gmail.com", "invoiceNumber": "INV-001420", "invoiceDate": "2026-03-30", "dueDate": "2026-03-30", "daysOverdue": 29, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001435", "customer": "Cabinet 14 juillet", "country": "France", "phone": "+33-651556717", "mobile": "+33-651556717", "email": "cabinet14juillet@gmail.com", "invoiceNumber": "INV-001435", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001352", "customer": "Cabinet Alor", "country": "Senegal", "phone": "+33-771513131", "mobile": "+221-770995445", "email": "doc.ado.nwedr@gmail.com", "invoiceNumber": "INV-001352", "invoiceDate": "2026-03-06", "dueDate": "2026-03-06", "daysOverdue": 53, "amount": 750.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001445", "customer": "Cabinet dentaire des Abatilles", "country": "France", "phone": "+33-556835705", "mobile": "+33-684812036", "email": "dr.juliebirepintes@gmail.com", "invoiceNumber": "INV-001445", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001074", "customer": "Cabinet Dr Maguy LEVY", "country": "France", "phone": "+33-149299368", "mobile": "+33-647364650", "email": "abouibrahim_rawad@yahoo.fr", "invoiceNumber": "INV-001074", "invoiceDate": "2026-02-04", "dueDate": "2026-02-04", "daysOverdue": 83, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001405", "customer": "cardiodental", "country": "Greece", "phone": "+33-6977869222", "mobile": "+33-6977869222", "email": "info.cardiodental@gmail.com", "invoiceNumber": "INV-001405", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 760.01, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000352", "customer": "Christian Bitar", "country": "France", "phone": "+33-626178257", "mobile": "+33-626178257", "email": "Bitar.christian@gmail.com", "invoiceNumber": "INV-000352", "invoiceDate": "2025-09-01", "dueDate": "2025-09-01", "daysOverdue": 239, "amount": 750.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001063", "customer": "Christian Bitar", "country": "France", "phone": "+33-626178257", "mobile": "+33-626178257", "email": "Bitar.christian@gmail.com", "invoiceNumber": "INV-001063", "invoiceDate": "2026-02-01", "dueDate": "2026-02-01", "daysOverdue": 86, "amount": 250.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001429", "customer": "Clinic Dr Cisse Djibril", "country": "Senegal", "phone": "+221-776502324", "mobile": "+221-776502324", "email": "djibrilcisse3@yahoo.fr", "invoiceNumber": "INV-001429", "invoiceDate": "2026-03-30", "dueDate": "2026-03-30", "daysOverdue": 29, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001535", "customer": "Clinic Dr Lautier", "country": "France", "phone": "+33-607801579", "mobile": "+33-607801579", "email": "dr.lautier.stephane@wanadoo.fr", "invoiceNumber": "INV-001535", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000800", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-000800", "invoiceDate": "2025-12-07", "dueDate": "2025-12-07", "daysOverdue": 142, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000810", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-000810", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000811", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-000811", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000945", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-000945", "invoiceDate": "2026-01-14", "dueDate": "2026-01-14", "daysOverdue": 104, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000946", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-000946", "invoiceDate": "2026-01-14", "dueDate": "2026-01-14", "daysOverdue": 104, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000975", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-000975", "invoiceDate": "2026-01-21", "dueDate": "2026-01-21", "daysOverdue": 97, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001149", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001149", "invoiceDate": "2026-02-19", "dueDate": "2026-02-19", "daysOverdue": 68, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001150", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001150", "invoiceDate": "2026-02-20", "dueDate": "2026-02-20", "daysOverdue": 67, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001156", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001156", "invoiceDate": "2026-02-23", "dueDate": "2026-02-23", "daysOverdue": 64, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001335", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001335", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001336", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001336", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001358", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001358", "invoiceDate": "2026-03-07", "dueDate": "2026-03-07", "daysOverdue": 52, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001361", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001361", "invoiceDate": "2026-03-10", "dueDate": "2026-03-10", "daysOverdue": 49, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001362", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001362", "invoiceDate": "2026-03-10", "dueDate": "2026-03-10", "daysOverdue": 49, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001363", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001363", "invoiceDate": "2026-03-10", "dueDate": "2026-03-10", "daysOverdue": 49, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001382", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001382", "invoiceDate": "2026-03-15", "dueDate": "2026-03-15", "daysOverdue": 44, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001410", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001410", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001463", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001463", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001514", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001514", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001515", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001515", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001516", "customer": "Clinic Dr Miquel Serge", "country": "France", "phone": "+33-468726546", "mobile": "+33-468726546", "email": "miquelse@orange.fr", "invoiceNumber": "INV-001516", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001502", "customer": "Clinic.dentaire.smile", "country": "Mauritania", "phone": "+33-36301330", "mobile": "+33-44301330", "email": "Clinic.dentaire.smile@gmail.com", "invoiceNumber": "INV-001502", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001481", "customer": "Clinique dentaire mourad", "country": "Senegal", "phone": "+221-778703065", "mobile": "778703065", "email": "douniax2@hotmail.com", "invoiceNumber": "INV-001481", "invoiceDate": "2026-04-11", "dueDate": "2026-04-11", "daysOverdue": 17, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001483", "customer": "Clinique dentaire mourad", "country": "Senegal", "phone": "+221-778703065", "mobile": "778703065", "email": "douniax2@hotmail.com", "invoiceNumber": "INV-001483", "invoiceDate": "2026-04-11", "dueDate": "2026-04-11", "daysOverdue": 17, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001484", "customer": "Clinique dentaire mourad", "country": "Senegal", "phone": "+221-778703065", "mobile": "778703065", "email": "douniax2@hotmail.com", "invoiceNumber": "INV-001484", "invoiceDate": "2026-04-11", "dueDate": "2026-04-11", "daysOverdue": 17, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001522", "customer": "Clinique dentaire mourad", "country": "Senegal", "phone": "+221-778703065", "mobile": "778703065", "email": "douniax2@hotmail.com", "invoiceNumber": "INV-001522", "invoiceDate": "2026-04-21", "dueDate": "2026-04-21", "daysOverdue": 7, "amount": 2250.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000947", "customer": "Curiel Bruno", "country": "Israel", "phone": "+972-545291555", "mobile": "+972-545291555", "email": "bcuriel@drcuriel.com", "invoiceNumber": "INV-000947", "invoiceDate": "2026-01-14", "dueDate": "2026-01-14", "daysOverdue": 104, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001525", "customer": "Dany KOBEISSI", "country": "France", "phone": "+33-442269830", "mobile": "612274575", "email": "dr.kobeissi-dany@hotmail.com", "invoiceNumber": "INV-001525", "invoiceDate": "2026-04-21", "dueDate": "2026-04-21", "daysOverdue": 7, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001398", "customer": "DDS Dental", "country": "Philippines", "phone": "+63-9228043887", "mobile": "+33-9228043887", "email": "bloomalignersph@gmail.com", "invoiceNumber": "INV-001398", "invoiceDate": "2026-03-21", "dueDate": "2026-03-21", "daysOverdue": 38, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001399", "customer": "DDS Dental", "country": "Philippines", "phone": "+63-9228043887", "mobile": "+33-9228043887", "email": "bloomalignersph@gmail.com", "invoiceNumber": "INV-001399", "invoiceDate": "2026-03-21", "dueDate": "2026-03-21", "daysOverdue": 38, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001474", "customer": "DDS Dental", "country": "Philippines", "phone": "+63-9228043887", "mobile": "+33-9228043887", "email": "bloomalignersph@gmail.com", "invoiceNumber": "INV-001474", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001323", "customer": "DENT'N'DOC", "country": "France", "phone": "+33-623820855", "mobile": "+33-621239062", "email": "soclinicaubagne@gmail.com", "invoiceNumber": "INV-001323", "invoiceDate": "2026-03-03", "dueDate": "2026-03-03", "daysOverdue": 56, "amount": 855.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001243", "customer": "Dental house", "country": "Mauritania", "phone": "+222-36907092", "mobile": "+222-36907092", "email": "mmedchaavi@gmail.com", "invoiceNumber": "INV-001243", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000911", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000911", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000912", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000912", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000913", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000913", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000914", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000914", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000915", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000915", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000916", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000916", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000927", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000927", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000938", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000938", "invoiceDate": "2026-01-12", "dueDate": "2026-01-12", "daysOverdue": 106, "amount": 417.39, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000959", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-000959", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001022", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001022", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001024", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001024", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001025", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001025", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 880.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001026", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001026", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 880.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001027", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001027", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001028", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001028", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001030", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001030", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001031", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001031", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001032", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001032", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001033", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001033", "invoiceDate": "2026-01-27", "dueDate": "2026-01-27", "daysOverdue": 91, "amount": 880.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001083", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001083", "invoiceDate": "2026-02-04", "dueDate": "2026-02-04", "daysOverdue": 83, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001114", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001114", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001115", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001115", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001417", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001417", "invoiceDate": "2026-03-30", "dueDate": "2026-03-30", "daysOverdue": 29, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001418", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001418", "invoiceDate": "2026-03-30", "dueDate": "2026-03-30", "daysOverdue": 29, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001468", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001468", "invoiceDate": "2026-04-09", "dueDate": "2026-04-09", "daysOverdue": 19, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001469", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001469", "invoiceDate": "2026-04-09", "dueDate": "2026-04-09", "daysOverdue": 19, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001493", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001493", "invoiceDate": "2026-04-17", "dueDate": "2026-04-17", "daysOverdue": 11, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001509", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001509", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 880.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001527", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001527", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001528", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001528", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001529", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001529", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001530", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001530", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001531", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001531", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001532", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001532", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001533", "customer": "Dental Medical Supplie", "country": "Lebanon", "phone": "+961-70285993", "mobile": "+961-70285993", "email": "Dms@dms-leb.com", "invoiceNumber": "INV-001533", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000018", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-000018", "invoiceDate": "2025-05-27", "dueDate": "2025-05-27", "daysOverdue": 336, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000264", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-000264", "invoiceDate": "2025-08-25", "dueDate": "2025-08-25", "daysOverdue": 246, "amount": 760.01, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000266", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-000266", "invoiceDate": "2025-08-25", "dueDate": "2025-08-25", "daysOverdue": 246, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000605", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-000605", "invoiceDate": "2025-10-21", "dueDate": "2025-10-21", "daysOverdue": 189, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000626", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-000626", "invoiceDate": "2025-10-24", "dueDate": "2025-10-24", "daysOverdue": 186, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000697", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-000697", "invoiceDate": "2025-11-12", "dueDate": "2025-11-12", "daysOverdue": 167, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001053", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-001053", "invoiceDate": "2026-01-31", "dueDate": "2026-01-31", "daysOverdue": 87, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001331", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-001331", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001332", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-001332", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001333", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-001333", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 760.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001456", "customer": "DME Dubai Medical Equipment", "country": "United Arab Emirates", "phone": "+971-65308055", "mobile": "+971-65308055", "email": "samer@dme-medical.com", "invoiceNumber": "INV-001456", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 600.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001538", "customer": "Dr Arnaud Dupuis Cuny", "country": "France", "phone": "+33-683214922", "mobile": "+33-683214922", "email": "arnauddupuiscuny@gmail.com", "invoiceNumber": "INV-001538", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001539", "customer": "Dr Arnaud Dupuis Cuny", "country": "France", "phone": "+33-683214922", "mobile": "+33-683214922", "email": "arnauddupuiscuny@gmail.com", "invoiceNumber": "INV-001539", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000920", "customer": "Dr Casilda", "country": "Spain", "phone": "+34-625353429", "mobile": "+34-625353429", "email": "cmorenopidal@gmail.com", "invoiceNumber": "INV-000920", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001343", "customer": "Dr Casilda", "country": "Spain", "phone": "+34-625353429", "mobile": "+34-625353429", "email": "cmorenopidal@gmail.com", "invoiceNumber": "INV-001343", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001381", "customer": "Dr Casilda", "country": "Spain", "phone": "+34-625353429", "mobile": "+34-625353429", "email": "cmorenopidal@gmail.com", "invoiceNumber": "INV-001381", "invoiceDate": "2026-03-15", "dueDate": "2026-03-15", "daysOverdue": 44, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001459", "customer": "Dr Casilda", "country": "Spain", "phone": "+34-625353429", "mobile": "+34-625353429", "email": "cmorenopidal@gmail.com", "invoiceNumber": "INV-001459", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001472", "customer": "Dr. ALAM RAFEH", "country": "France", "phone": "+33-756426007", "mobile": "+33-756426007", "email": "secretariat@orthodavy-associes.fr", "invoiceNumber": "INV-001472", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001497", "customer": "Dr. ALAM RAFEH", "country": "France", "phone": "+33-756426007", "mobile": "+33-756426007", "email": "secretariat@orthodavy-associes.fr", "invoiceNumber": "INV-001497", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001498", "customer": "Dr. ALAM RAFEH", "country": "France", "phone": "+33-756426007", "mobile": "+33-756426007", "email": "secretariat@orthodavy-associes.fr", "invoiceNumber": "INV-001498", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000732", "customer": "Dr. Annie Maynard", "country": "France", "phone": "+33-468651206", "mobile": "", "email": "anmaynard@wanadoo.fr", "invoiceNumber": "INV-000732", "invoiceDate": "2025-11-21", "dueDate": "2025-11-21", "daysOverdue": 158, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001064", "customer": "Dr. Baptiste Dozolme", "country": "France", "phone": "+33-623790843", "mobile": "+33-623790843", "email": "baptistedozolme@hotmail.com", "invoiceNumber": "INV-001064", "invoiceDate": "2026-02-01", "dueDate": "2026-02-01", "daysOverdue": 86, "amount": 250.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001153", "customer": "Dr. BENATTAR", "country": "France", "phone": "+33-647748236", "mobile": "+33-647748236", "email": "ybenattar63@gmail.com", "invoiceNumber": "INV-001153", "invoiceDate": "2026-02-23", "dueDate": "2026-02-23", "daysOverdue": 64, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001476", "customer": "Dr. Cohen Stephen", "country": "France", "phone": "+33-609320508", "mobile": "+33-609320508", "email": "stefoun555@hotmail.fr", "invoiceNumber": "INV-001476", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001524", "customer": "Dr. Emmanuelle BRAKA", "country": "France", "phone": "+33-658345171", "mobile": "+33-658345171", "email": "drbraka.FACTURE@gmail.com", "invoiceNumber": "INV-001524", "invoiceDate": "2026-04-21", "dueDate": "2026-04-21", "daysOverdue": 7, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000930", "customer": "Dr. FATMI Zakaria", "country": "France", "phone": "+33-148737461", "mobile": "+33-668843551", "email": "dr.fatmi@outlook.com", "invoiceNumber": "INV-000930", "invoiceDate": "2026-01-10", "dueDate": "2026-01-10", "daysOverdue": 108, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000944", "customer": "Dr. FATMI Zakaria", "country": "France", "phone": "+33-148737461", "mobile": "+33-668843551", "email": "dr.fatmi@outlook.com", "invoiceNumber": "INV-000944", "invoiceDate": "2026-01-14", "dueDate": "2026-01-14", "daysOverdue": 104, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001366", "customer": "Dr. FATMI Zakaria", "country": "France", "phone": "+33-148737461", "mobile": "+33-668843551", "email": "dr.fatmi@outlook.com", "invoiceNumber": "INV-001366", "invoiceDate": "2026-03-10", "dueDate": "2026-03-10", "daysOverdue": 49, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001494", "customer": "Dr. FATMI Zakaria", "country": "France", "phone": "+33-148737461", "mobile": "+33-668843551", "email": "dr.fatmi@outlook.com", "invoiceNumber": "INV-001494", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001495", "customer": "Dr. FATMI Zakaria", "country": "France", "phone": "+33-148737461", "mobile": "+33-668843551", "email": "dr.fatmi@outlook.com", "invoiceNumber": "INV-001495", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001340", "customer": "Dr. Janete Da Silva", "country": "France", "phone": "+33-752927624", "mobile": "+33-752927624", "email": "janete.da.silva.pereira.20@gmail.com", "invoiceNumber": "INV-001340", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001341", "customer": "Dr. Janete Da Silva", "country": "France", "phone": "+33-752927624", "mobile": "+33-752927624", "email": "janete.da.silva.pereira.20@gmail.com", "invoiceNumber": "INV-001341", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001377", "customer": "Dr. Janete Da Silva", "country": "France", "phone": "+33-752927624", "mobile": "+33-752927624", "email": "janete.da.silva.pereira.20@gmail.com", "invoiceNumber": "INV-001377", "invoiceDate": "2026-03-15", "dueDate": "2026-03-15", "daysOverdue": 44, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000506", "customer": "Dr. Jean-Baptiste Charrier", "country": "France", "phone": "+33-142222223", "mobile": "", "email": "blomet@gsante.fr", "invoiceNumber": "INV-000506", "invoiceDate": "2025-10-03", "dueDate": "2025-10-03", "daysOverdue": 207, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001334", "customer": "Dr. jean-francois ERNOULT", "country": "France", "phone": "+33-611970651", "mobile": "+33-611970651", "email": "secretariat.ernoult@gmail.com", "invoiceNumber": "INV-001334", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 990.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001437", "customer": "Dr. jean-francois ERNOULT", "country": "France", "phone": "+33-611970651", "mobile": "+33-611970651", "email": "secretariat.ernoult@gmail.com", "invoiceNumber": "INV-001437", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 990.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001461", "customer": "Dr. jean-francois ERNOULT", "country": "France", "phone": "+33-611970651", "mobile": "+33-611970651", "email": "secretariat.ernoult@gmail.com", "invoiceNumber": "INV-001461", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 855.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001479", "customer": "Dr. jean-francois ERNOULT", "country": "France", "phone": "+33-611970651", "mobile": "+33-611970651", "email": "secretariat.ernoult@gmail.com", "invoiceNumber": "INV-001479", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 855.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001543", "customer": "Dr. jean-francois ERNOULT", "country": "France", "phone": "+33-611970651", "mobile": "+33-611970651", "email": "secretariat.ernoult@gmail.com", "invoiceNumber": "INV-001543", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 855.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001161", "customer": "Dr. Joseph Assad", "country": "France", "phone": "+33-667354651", "mobile": "+33-667354651", "email": "josephassad.pb@gmail.com", "invoiceNumber": "INV-001161", "invoiceDate": "2026-02-24", "dueDate": "2026-02-24", "daysOverdue": 63, "amount": 350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001120", "customer": "Dr. karen zambrano snagg", "country": "France", "phone": "+33-617582066", "mobile": "+33-617582066", "email": "kazasam@live.fr", "invoiceNumber": "INV-001120", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001121", "customer": "Dr. karen zambrano snagg", "country": "France", "phone": "+33-617582066", "mobile": "+33-617582066", "email": "kazasam@live.fr", "invoiceNumber": "INV-001121", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001122", "customer": "Dr. karen zambrano snagg", "country": "France", "phone": "+33-617582066", "mobile": "+33-617582066", "email": "kazasam@live.fr", "invoiceNumber": "INV-001122", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001471", "customer": "Dr. Laure Jamrot", "country": "France", "phone": "+33-698078497", "mobile": "+33-698078497", "email": "Laure_jamrot@yahoo.fr", "invoiceNumber": "INV-001471", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001460", "customer": "Dr. Lauren CLAIR", "country": "France", "phone": "", "mobile": "+33-615850851", "email": "dr.clairlauren@gmail.com", "invoiceNumber": "INV-001460", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001504", "customer": "Dr. Lauren CLAIR", "country": "France", "phone": "", "mobile": "+33-615850851", "email": "dr.clairlauren@gmail.com", "invoiceNumber": "INV-001504", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001510", "customer": "Dr. Malick Gueye", "country": "Senegal", "phone": "+221-775791371", "mobile": "+221-775791371", "email": "malickg2002@gmail.com", "invoiceNumber": "INV-001510", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001511", "customer": "Dr. Malick Gueye", "country": "Senegal", "phone": "+221-775791371", "mobile": "+221-775791371", "email": "malickg2002@gmail.com", "invoiceNumber": "INV-001511", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001367", "customer": "Dr. mariem durelle", "country": "France", "phone": "", "mobile": "", "email": "mariem.durelle@protonmail.com", "invoiceNumber": "INV-001367", "invoiceDate": "2026-03-10", "dueDate": "2026-03-10", "daysOverdue": 49, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001436", "customer": "Dr. mariem durelle", "country": "France", "phone": "", "mobile": "", "email": "mariem.durelle@protonmail.com", "invoiceNumber": "INV-001436", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001128", "customer": "Dr. marwan mansour", "country": "Saudi Arabia", "phone": "", "mobile": "", "email": "marwanmansour@hotmail.com", "invoiceNumber": "INV-001128", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000922", "customer": "Dr. Mekkia Benmerzouka", "country": "France", "phone": "+33-620578892", "mobile": "+33-620578892", "email": "mekkiaben3@gmail.com", "invoiceNumber": "INV-000922", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000963", "customer": "Dr. Mekkia Benmerzouka", "country": "France", "phone": "+33-620578892", "mobile": "+33-620578892", "email": "mekkiaben3@gmail.com", "invoiceNumber": "INV-000963", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000976", "customer": "Dr. Mekkia Benmerzouka", "country": "France", "phone": "+33-620578892", "mobile": "+33-620578892", "email": "mekkiaben3@gmail.com", "invoiceNumber": "INV-000976", "invoiceDate": "2026-01-21", "dueDate": "2026-01-21", "daysOverdue": 97, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001036", "customer": "Dr. Mekkia Benmerzouka", "country": "France", "phone": "+33-620578892", "mobile": "+33-620578892", "email": "mekkiaben3@gmail.com", "invoiceNumber": "INV-001036", "invoiceDate": "2026-01-28", "dueDate": "2026-01-28", "daysOverdue": 90, "amount": 675.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001406", "customer": "Dr. Mekkia Benmerzouka", "country": "France", "phone": "+33-620578892", "mobile": "+33-620578892", "email": "mekkiaben3@gmail.com", "invoiceNumber": "INV-001406", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001540", "customer": "Dr. Mekkia Benmerzouka", "country": "France", "phone": "+33-620578892", "mobile": "+33-620578892", "email": "mekkiaben3@gmail.com", "invoiceNumber": "INV-001540", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000856", "customer": "Dr. MICHEL ROCIO", "country": "France", "phone": "+33-678930187", "mobile": "+33-678930187", "email": "rociomicheldentiste@gmail.com", "invoiceNumber": "INV-000856", "invoiceDate": "2025-12-21", "dueDate": "2025-12-21", "daysOverdue": 128, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000981", "customer": "Dr. MICHEL ROCIO", "country": "France", "phone": "+33-678930187", "mobile": "+33-678930187", "email": "rociomicheldentiste@gmail.com", "invoiceNumber": "INV-000981", "invoiceDate": "2026-01-21", "dueDate": "2026-01-21", "daysOverdue": 97, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001383", "customer": "Dr. MICHEL ROCIO", "country": "France", "phone": "+33-678930187", "mobile": "+33-678930187", "email": "rociomicheldentiste@gmail.com", "invoiceNumber": "INV-001383", "invoiceDate": "2026-03-15", "dueDate": "2026-03-15", "daysOverdue": 44, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001449", "customer": "Dr. Moussa Thiam", "country": "Mauritania", "phone": "+222-45250494", "mobile": "+222-45250494", "email": "drmthiam77@gmail.com", "invoiceNumber": "INV-001449", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 2000.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000347", "customer": "Dr. NEDA NEMATI", "country": "France", "phone": "+33-623592360", "mobile": "+33-623592360", "email": "docteurneda.nemati@yahoo.fr", "invoiceNumber": "INV-000347", "invoiceDate": "2025-09-01", "dueDate": "2025-09-01", "daysOverdue": 239, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000373", "customer": "Dr. NEDA NEMATI", "country": "France", "phone": "+33-623592360", "mobile": "+33-623592360", "email": "docteurneda.nemati@yahoo.fr", "invoiceNumber": "INV-000373", "invoiceDate": "2025-09-03", "dueDate": "2025-09-03", "daysOverdue": 237, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000795", "customer": "Dr. NEDA NEMATI", "country": "France", "phone": "+33-623592360", "mobile": "+33-623592360", "email": "docteurneda.nemati@yahoo.fr", "invoiceNumber": "INV-000795", "invoiceDate": "2025-12-02", "dueDate": "2025-12-02", "daysOverdue": 147, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000789", "customer": "Dr. Nitoi Andrada", "country": "France", "phone": "+33-605921040", "mobile": "+33-605921040", "email": "andrada.nitoi@gmail.com", "invoiceNumber": "INV-000789", "invoiceDate": "2025-12-02", "dueDate": "2025-12-02", "daysOverdue": 147, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001453", "customer": "Dr. Nitoi Andrada", "country": "France", "phone": "+33-605921040", "mobile": "+33-605921040", "email": "andrada.nitoi@gmail.com", "invoiceNumber": "INV-001453", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001501", "customer": "Dr. Nitoi Andrada", "country": "France", "phone": "+33-605921040", "mobile": "+33-605921040", "email": "andrada.nitoi@gmail.com", "invoiceNumber": "INV-001501", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001439", "customer": "Dr. Patricia Rodriguez", "country": "France", "phone": "+33-494682312", "mobile": "+33-663199350", "email": "patriciarodriguez9@hotmail.com", "invoiceNumber": "INV-001439", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001440", "customer": "Dr. Patricia Rodriguez", "country": "France", "phone": "+33-494682312", "mobile": "+33-663199350", "email": "patriciarodriguez9@hotmail.com", "invoiceNumber": "INV-001440", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001537", "customer": "Dr. philippe chanoine", "country": "Belgium", "phone": "+32-478660916", "mobile": "+32-478660916", "email": "philippechanoine@gmail.com", "invoiceNumber": "INV-001537", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000793", "customer": "Dr. SARAH Boulif", "country": "France", "phone": "+33-670745164", "mobile": "", "email": "cdomontfermeil@gmail.com", "invoiceNumber": "INV-000793", "invoiceDate": "2025-12-02", "dueDate": "2025-12-02", "daysOverdue": 147, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000802", "customer": "Dr. SARAH Boulif", "country": "France", "phone": "+33-670745164", "mobile": "", "email": "cdomontfermeil@gmail.com", "invoiceNumber": "INV-000802", "invoiceDate": "2025-12-07", "dueDate": "2025-12-07", "daysOverdue": 142, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001125", "customer": "Dr. SARAH Boulif", "country": "France", "phone": "+33-670745164", "mobile": "", "email": "cdomontfermeil@gmail.com", "invoiceNumber": "INV-001125", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 750.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001126", "customer": "Dr. SARAH Boulif", "country": "France", "phone": "+33-670745164", "mobile": "", "email": "cdomontfermeil@gmail.com", "invoiceNumber": "INV-001126", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 750.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001320", "customer": "Dr. yavoub said", "country": "Mauritania", "phone": "+222-36302277", "mobile": "+222-36302277", "email": "yacoub1012@gmail.com", "invoiceNumber": "INV-001320", "invoiceDate": "2026-03-03", "dueDate": "2026-03-03", "daysOverdue": 56, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001475", "customer": "DUBOIS", "country": "France", "phone": "+33-628925850", "mobile": "+33-628925850", "email": "contact.drdb@gmail.com", "invoiceNumber": "INV-001475", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000343", "customer": "Exceldent", "country": "France", "phone": "+33-673687460", "mobile": "+33-618783275", "email": "dr.bernardcelia@gmail.com", "invoiceNumber": "INV-000343", "invoiceDate": "2025-09-01", "dueDate": "2025-09-01", "daysOverdue": 239, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001344", "customer": "Favier-Lesage Camille", "country": "France", "phone": "+33-628404957", "mobile": "+33-628404957", "email": "camillefav@gmail.com", "invoiceNumber": "INV-001344", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000819", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000819", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000840", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000840", "invoiceDate": "2025-12-13", "dueDate": "2025-12-13", "daysOverdue": 136, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000857", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000857", "invoiceDate": "2025-12-21", "dueDate": "2025-12-21", "daysOverdue": 128, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000899", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000899", "invoiceDate": "2025-12-29", "dueDate": "2025-12-29", "daysOverdue": 120, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000900", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000900", "invoiceDate": "2025-12-29", "dueDate": "2025-12-29", "daysOverdue": 120, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000928", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000928", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000952", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000952", "invoiceDate": "2026-01-14", "dueDate": "2026-01-14", "daysOverdue": 104, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000960", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000960", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000961", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000961", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000962", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000962", "invoiceDate": "2026-01-17", "dueDate": "2026-01-17", "daysOverdue": 101, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000979", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-000979", "invoiceDate": "2026-01-21", "dueDate": "2026-01-21", "daysOverdue": 97, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001051", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001051", "invoiceDate": "2026-01-31", "dueDate": "2026-01-31", "daysOverdue": 87, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001052", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001052", "invoiceDate": "2026-01-31", "dueDate": "2026-01-31", "daysOverdue": 87, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001131", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001131", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001322", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001322", "invoiceDate": "2026-03-03", "dueDate": "2026-03-03", "daysOverdue": 56, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001338", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001338", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001339", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001339", "invoiceDate": "2026-03-04", "dueDate": "2026-03-04", "daysOverdue": 55, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001384", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001384", "invoiceDate": "2026-03-15", "dueDate": "2026-03-15", "daysOverdue": 44, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001407", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001407", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001408", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001408", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001442", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001442", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001444", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001444", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001541", "customer": "gerdessus adrien", "country": "France", "phone": "+33-625356191", "mobile": "+33-625356191", "email": "adrien.gerdessus@gmail.com", "invoiceNumber": "INV-001541", "invoiceDate": "2026-04-22", "dueDate": "2026-04-22", "daysOverdue": 6, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001137", "customer": "Lahneche Elias", "country": "France", "phone": "+33-648753667", "mobile": "+33-648753667", "email": "docteur.lahneche@outlook.fr", "invoiceNumber": "INV-001137", "invoiceDate": "2026-02-11", "dueDate": "2026-02-11", "daysOverdue": 76, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001411", "customer": "Lahneche Elias", "country": "France", "phone": "+33-648753667", "mobile": "+33-648753667", "email": "docteur.lahneche@outlook.fr", "invoiceNumber": "INV-001411", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001081", "customer": "Mareli Eytan", "country": "France", "phone": "+33-658928918", "mobile": "", "email": "cabinet.mareli@gmail.com", "invoiceNumber": "INV-001081", "invoiceDate": "2026-02-04", "dueDate": "2026-02-04", "daysOverdue": 83, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001478", "customer": "Mareli Eytan", "country": "France", "phone": "+33-658928918", "mobile": "", "email": "cabinet.mareli@gmail.com", "invoiceNumber": "INV-001478", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 750.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001513", "customer": "Mareli Eytan", "country": "France", "phone": "+33-658928918", "mobile": "", "email": "cabinet.mareli@gmail.com", "invoiceNumber": "INV-001513", "invoiceDate": "2026-04-20", "dueDate": "2026-04-20", "daysOverdue": 8, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001503", "customer": "Med Lemine Moud", "country": "Mauritania", "phone": "+222-46052238", "mobile": "+222-36052238", "email": "drlogicielmoud@gmail.com", "invoiceNumber": "INV-001503", "invoiceDate": "2026-04-19", "dueDate": "2026-04-19", "daysOverdue": 9, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000710", "customer": "Medical Advanced Technology", "country": "Tunisia", "phone": "+216-73321860", "mobile": "", "email": "tunisie.bloomaligner@gmail.com", "invoiceNumber": "INV-000710", "invoiceDate": "2025-11-16", "dueDate": "2026-01-15", "daysOverdue": 103, "amount": 2120.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001246", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001246", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001247", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001247", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001248", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001248", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001249", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001249", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001250", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001250", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001251", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001251", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001252", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001252", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001253", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001253", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001254", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001254", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001255", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001255", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001256", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001256", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001257", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001257", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001258", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001258", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001259", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001259", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001260", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001260", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001261", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001261", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001262", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001262", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001263", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001263", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001264", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001264", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001265", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001265", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001266", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001266", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001267", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001267", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001268", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001268", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001269", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001269", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001270", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001270", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001271", "customer": "Monorto Argenteuil", "country": "France", "phone": "+33-0680899738", "mobile": "", "email": "direction95@monorto.fr", "invoiceNumber": "INV-001271", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001272", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001272", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001273", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001273", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001274", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001274", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001275", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001275", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001276", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001276", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001277", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001277", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001278", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001278", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001279", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001279", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001280", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001280", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001281", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001281", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001282", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001282", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001283", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001283", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001284", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001284", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001324", "customer": "Monorto Champigny", "country": "France", "phone": "+33-680899738", "mobile": "+33-680899738", "email": "Monorto94@gmail.com", "invoiceNumber": "INV-001324", "invoiceDate": "2026-03-03", "dueDate": "2026-03-03", "daysOverdue": 56, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001245", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001245", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001285", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001285", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001286", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001286", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001287", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001287", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001288", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001288", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001289", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001289", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001290", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001290", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001291", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001291", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001292", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001292", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001293", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001293", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001294", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001294", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001295", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001295", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001296", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001296", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001297", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001297", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001298", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001298", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001299", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001299", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001300", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001300", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001301", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001301", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001302", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001302", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 520.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001303", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001303", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001304", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001304", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001305", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001305", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001306", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001306", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001307", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001307", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001308", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001308", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001309", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001309", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001310", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001310", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001311", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001311", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001312", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001312", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001313", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001313", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001314", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001314", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001315", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001315", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001316", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001316", "invoiceDate": "2026-03-02", "dueDate": "2026-03-02", "daysOverdue": 57, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001393", "customer": "Monorto Corbeil", "country": "France", "phone": "+33-169226620", "mobile": "+33-169226620", "email": "monorto91@gmail.com", "invoiceNumber": "INV-001393", "invoiceDate": "2026-03-20", "dueDate": "2026-03-20", "daysOverdue": 39, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001079", "customer": "Nguyen Cyril", "country": "France", "phone": "+33-668074422", "mobile": "+33-668074422", "email": "dr.nguyencyril@hotmail.fr", "invoiceNumber": "INV-001079", "invoiceDate": "2026-02-04", "dueDate": "2026-02-04", "daysOverdue": 83, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000587", "customer": "OE Orthodontie", "country": "France", "phone": "+33-669114791", "mobile": "+33-669114791", "email": "eminonay@hotmail.fr", "invoiceNumber": "INV-000587", "invoiceDate": "2025-10-16", "dueDate": "2025-10-16", "daysOverdue": 194, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000656", "customer": "OE Orthodontie", "country": "France", "phone": "+33-669114791", "mobile": "+33-669114791", "email": "eminonay@hotmail.fr", "invoiceNumber": "INV-000656", "invoiceDate": "2025-10-29", "dueDate": "2025-10-29", "daysOverdue": 181, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001059", "customer": "Orthocenter GmbH, Kieferorthopädie", "country": "Germany", "phone": "+49-07951296590", "mobile": "+33-07951296590", "email": "digital@kfo-crailsheim.de", "invoiceNumber": "INV-001059", "invoiceDate": "2026-01-31", "dueDate": "2026-01-31", "daysOverdue": 87, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001379", "customer": "Polyclinique des Armées de Kati", "country": "Mali", "phone": "+223-71665267", "mobile": "+223-71665267", "email": "docmaiga@gmail.com", "invoiceNumber": "INV-001379", "invoiceDate": "2026-03-15", "dueDate": "2026-03-15", "daysOverdue": 44, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001470", "customer": "Rivera Adelina", "country": "Philippines", "phone": "+63-9178380883", "mobile": "+33-9178380883", "email": "arrdental@gmail.com", "invoiceNumber": "INV-001470", "invoiceDate": "2026-04-10", "dueDate": "2026-04-10", "daysOverdue": 18, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000769", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000769", "invoiceDate": "2025-11-29", "dueDate": "2025-11-29", "daysOverdue": 150, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000770", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000770", "invoiceDate": "2025-11-29", "dueDate": "2025-11-29", "daysOverdue": 150, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000771", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000771", "invoiceDate": "2025-11-29", "dueDate": "2025-11-29", "daysOverdue": 150, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000772", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000772", "invoiceDate": "2025-11-29", "dueDate": "2025-11-29", "daysOverdue": 150, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000773", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000773", "invoiceDate": "2025-11-29", "dueDate": "2025-11-29", "daysOverdue": 150, "amount": 825.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000797", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000797", "invoiceDate": "2025-12-03", "dueDate": "2025-12-03", "daysOverdue": 146, "amount": 825.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000801", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000801", "invoiceDate": "2025-12-07", "dueDate": "2025-12-07", "daysOverdue": 142, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000814", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000814", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000815", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000815", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 825.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000816", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000816", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 650.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000852", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000852", "invoiceDate": "2025-12-20", "dueDate": "2025-12-20", "daysOverdue": 129, "amount": 825.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000853", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000853", "invoiceDate": "2025-12-20", "dueDate": "2025-12-20", "daysOverdue": 129, "amount": 487.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000854", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000854", "invoiceDate": "2025-12-20", "dueDate": "2025-12-20", "daysOverdue": 129, "amount": 1012.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000855", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000855", "invoiceDate": "2025-12-20", "dueDate": "2025-12-20", "daysOverdue": 129, "amount": 825.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000919", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000919", "invoiceDate": "2026-01-07", "dueDate": "2026-01-07", "daysOverdue": 111, "amount": 825.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000933", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000933", "invoiceDate": "2026-01-10", "dueDate": "2026-01-10", "daysOverdue": 108, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000934", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-000934", "invoiceDate": "2026-01-10", "dueDate": "2026-01-10", "daysOverdue": 108, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001124", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-001124", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001135", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-001135", "invoiceDate": "2026-02-11", "dueDate": "2026-02-11", "daysOverdue": 76, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001136", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-001136", "invoiceDate": "2026-02-11", "dueDate": "2026-02-11", "daysOverdue": 76, "amount": 1012.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001157", "customer": "SELARL BALAZUC-ARMBRUSTER ET ASSOCIES", "country": "France", "phone": "+33-669137000", "mobile": "+33-669137000", "email": "stephen_bensoussan@icloud.com", "invoiceNumber": "INV-001157", "invoiceDate": "2026-02-23", "dueDate": "2026-02-23", "daysOverdue": 64, "amount": 712.5, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000777", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-000777", "invoiceDate": "2025-11-29", "dueDate": "2025-11-29", "daysOverdue": 150, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000779", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-000779", "invoiceDate": "2025-11-30", "dueDate": "2025-11-30", "daysOverdue": 149, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000943", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-000943", "invoiceDate": "2026-01-14", "dueDate": "2026-01-14", "daysOverdue": 104, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001044", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001044", "invoiceDate": "2026-01-31", "dueDate": "2026-01-31", "daysOverdue": 87, "amount": 500.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001129", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001129", "invoiceDate": "2026-02-10", "dueDate": "2026-02-10", "daysOverdue": 77, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001148", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001148", "invoiceDate": "2026-02-19", "dueDate": "2026-02-19", "daysOverdue": 68, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001162", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001162", "invoiceDate": "2026-02-24", "dueDate": "2026-02-24", "daysOverdue": 63, "amount": 350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001355", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001355", "invoiceDate": "2026-03-07", "dueDate": "2026-03-07", "daysOverdue": 52, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001356", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001356", "invoiceDate": "2026-03-07", "dueDate": "2026-03-07", "daysOverdue": 52, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001360", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001360", "invoiceDate": "2026-03-10", "dueDate": "2026-03-10", "daysOverdue": 49, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001413", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001413", "invoiceDate": "2026-03-26", "dueDate": "2026-03-26", "daysOverdue": 33, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001438", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001438", "invoiceDate": "2026-04-07", "dueDate": "2026-04-07", "daysOverdue": 21, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001462", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001462", "invoiceDate": "2026-04-08", "dueDate": "2026-04-08", "daysOverdue": 20, "amount": 1100.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001487", "customer": "SELARL DOCTEUR AKTHAR ASIM", "country": "France", "phone": "+33-642036486", "mobile": "+33-642036486", "email": "akhtarassim@gmail.com", "invoiceNumber": "INV-001487", "invoiceDate": "2026-04-11", "dueDate": "2026-04-11", "daysOverdue": 17, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001486", "customer": "Selarl Docteur Jacques Hijazi", "country": "France", "phone": "+33-666721581", "mobile": "+33-666721581", "email": "drjhijazi@gmail.com", "invoiceNumber": "INV-001486", "invoiceDate": "2026-04-11", "dueDate": "2026-04-11", "daysOverdue": 17, "amount": 1350.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001520", "customer": "Selarl Dr Nicolas Najm", "country": "France", "phone": "+33-651535226", "mobile": "+33-651535226", "email": "comptabilite.najm@gmail.com", "invoiceNumber": "INV-001520", "invoiceDate": "2026-04-21", "dueDate": "2026-04-21", "daysOverdue": 7, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001548", "customer": "Selarl Dr Nicolas Najm", "country": "France", "phone": "+33-651535226", "mobile": "+33-651535226", "email": "comptabilite.najm@gmail.com", "invoiceNumber": "INV-001548", "invoiceDate": "2026-04-23", "dueDate": "2026-04-23", "daysOverdue": 5, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000842", "customer": "SELARL JD REUILLY DENTAIRE", "country": "France", "phone": "+33-648603163", "mobile": "+33-648603163", "email": "jdorthoclinic@gmail.com", "invoiceNumber": "INV-000842", "invoiceDate": "2025-12-13", "dueDate": "2025-12-13", "daysOverdue": 136, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001071", "customer": "SELARL le carré des sourires", "country": "France", "phone": "+33-223253737", "mobile": "", "email": "docteurlorand@gmail.com", "invoiceNumber": "INV-001071", "invoiceDate": "2026-02-03", "dueDate": "2026-02-03", "daysOverdue": 84, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001526", "customer": "SENDROIU Viviane", "country": "France", "phone": "+33-388606965", "mobile": "+33-388606965", "email": "dr.viviane.sendroiu@gmail.com", "invoiceNumber": "INV-001526", "invoiceDate": "2026-04-21", "dueDate": "2026-04-21", "daysOverdue": 7, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-001549", "customer": "SENDROIU Viviane", "country": "France", "phone": "+33-388606965", "mobile": "+33-388606965", "email": "dr.viviane.sendroiu@gmail.com", "invoiceNumber": "INV-001549", "invoiceDate": "2026-04-26", "dueDate": "2026-04-26", "daysOverdue": 2, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000821", "customer": "VIDA DENTAL SL", "country": "France", "phone": "+33-616682341", "mobile": "+33-616682341", "email": "drarroyo82@gmail.com", "invoiceNumber": "INV-000821", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000822", "customer": "VIDA DENTAL SL", "country": "France", "phone": "+33-616682341", "mobile": "+33-616682341", "email": "drarroyo82@gmail.com", "invoiceNumber": "INV-000822", "invoiceDate": "2025-12-10", "dueDate": "2025-12-10", "daysOverdue": 139, "amount": 950.0, "currency": "EUR", "originalStatus": "Overdue"}, {"id": "INV-000507", "customer": "ZARRINPOUR", "country": "France", "phone": "+33-145449981", "mobile": "", "email": "arash.zarrinpour@ddx.dental", "invoiceNumber": "INV-000507", "invoiceDate": "2025-10-03", "dueDate": "2025-10-03", "daysOverdue": 207, "amount": 400.0, "currency": "EUR", "originalStatus": "Overdue"}];
+const DEFAULT_GEN_DATE = "28 April 2026";
+const STORAGE_KEY = 'bloom_collection_followup_v1';
+const DATA_KEY = 'bloom_collection_data_v1';
+
+const STATUSES = [
+  { id: 'pending',  label: 'Pending',          cls: 'badge-gray'  },
+  { id: 'noanswer', label: 'No answer',        cls: 'badge-yellow' },
+  { id: 'voicemail',label: 'Left voicemail',   cls: 'badge-yellow' },
+  { id: 'emailsent',label: 'Email sent',       cls: 'badge-blue' },
+  { id: 'promised', label: 'Promised to pay',  cls: 'badge-blue' },
+  { id: 'disputed', label: 'Disputed',         cls: 'badge-amber' },
+  { id: 'paid',     label: 'Paid',             cls: 'badge-green' },
+  { id: 'closed',   label: 'Closed/Cancel',    cls: 'badge-gray' }
+];
+
+let RAW_DATA = [];
+let GEN_DATE_STR = '';
+let userData = loadUserData();
+let activeFilter = 'all';
+let activeSearch = '';
+let activeSort = 'customer';
+let expandedSet = new Set();
+
+function initialData() {
+  // Try loaded data first; otherwise fall back to default shipped data.
+  try {
+    const raw = localStorage.getItem(DATA_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.records) && parsed.records.length) {
+        RAW_DATA = parsed.records;
+        GEN_DATE_STR = parsed.genDate || DEFAULT_GEN_DATE;
+        document.getElementById('dataSource').textContent = `Loaded: ${parsed.fileName || 'custom'}`;
+        return;
+      }
+    }
+  } catch(e) {}
+  RAW_DATA = DEFAULT_DATA;
+  GEN_DATE_STR = DEFAULT_GEN_DATE;
+  document.getElementById('dataSource').textContent = 'Default data';
+}
+
+function loadUserData() {
+  try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : {}; }
+  catch(e) { return {}; }
+}
+function saveUserData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userData)); } catch(e) {}
+}
+function getEntry(id) { return userData[id] || { status: 'pending', callDate: '', spokeTo: '', promiseDate: '', notes: '' }; }
+function setEntry(id, patch) { userData[id] = { ...getEntry(id), ...patch }; saveUserData(); }
+
+function fmtMoney(n) { return '€' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${day} ${months[parseInt(m)-1]} ${y}`;
+}
+function overdueBadge(days) {
+  if (days > 60) return { cls: 'badge-red', label: `${days} days` };
+  if (days > 30) return { cls: 'badge-amber', label: `${days} days` };
+  if (days > 0)  return { cls: 'badge-yellow', label: `${days} days` };
+  if (days === 0) return { cls: 'badge-blue', label: 'Due today' };
+  return { cls: 'badge-gray', label: `${Math.abs(days)}d future` };
+}
+function statusInfo(id) { return STATUSES.find(s => s.id === id) || STATUSES[0]; }
+
+function getFiltered() {
+  const q = activeSearch.trim().toLowerCase();
+  return RAW_DATA.filter(r => {
+    const ud = getEntry(r.id);
+    if (q) {
+      const hay = (r.customer + ' ' + r.invoiceNumber + ' ' + r.email + ' ' + r.phone + ' ' + r.mobile + ' ' + r.country).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    switch(activeFilter) {
+      case 'all': return true;
+      case 'critical': return r.daysOverdue > 60 && ud.status !== 'paid' && ud.status !== 'closed';
+      case 'warning':  return r.daysOverdue > 30 && r.daysOverdue <= 60 && ud.status !== 'paid' && ud.status !== 'closed';
+      case 'recent':   return r.daysOverdue >= 1 && r.daysOverdue <= 30 && ud.status !== 'paid' && ud.status !== 'closed';
+      case 'pending':  return ud.status === 'pending';
+      case 'promised': return ud.status === 'promised';
+      case 'noanswer': return ['noanswer','voicemail','emailsent'].includes(ud.status);
+      case 'paid':     return ['paid','closed'].includes(ud.status);
+      case 'open':     return !['paid','closed'].includes(ud.status);
+      default: return true;
+    }
+  });
+}
+
+function getSorted(rows) {
+  const sorted = [...rows];
+  switch(activeSort) {
+    case 'overdue-desc': sorted.sort((a,b) => b.daysOverdue - a.daysOverdue); break;
+    case 'overdue-asc':  sorted.sort((a,b) => a.daysOverdue - b.daysOverdue); break;
+    case 'amount-desc':  sorted.sort((a,b) => b.amount - a.amount); break;
+    case 'amount-asc':   sorted.sort((a,b) => a.amount - b.amount); break;
+    case 'due-asc':      sorted.sort((a,b) => (a.dueDate||'').localeCompare(b.dueDate||'')); break;
+    default:             sorted.sort((a,b) => a.customer.toLowerCase().localeCompare(b.customer.toLowerCase()) || (a.dueDate||'').localeCompare(b.dueDate||''));
+  }
+  return sorted;
+}
+
+function groupByCustomer(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    if (!groups.has(r.customer)) groups.set(r.customer, []);
+    groups.get(r.customer).push(r);
+  }
+  return groups;
+}
+
+function renderStats() {
+  const open = RAW_DATA.filter(r => !['paid','closed'].includes(getEntry(r.id).status));
+  const totalOpen = open.reduce((s,r) => s + r.amount, 0);
+  const promised = RAW_DATA.filter(r => getEntry(r.id).status === 'promised').reduce((s,r) => s + r.amount, 0);
+  const collected = RAW_DATA.filter(r => getEntry(r.id).status === 'paid').reduce((s,r) => s + r.amount, 0);
+  const critical = open.filter(r => r.daysOverdue > 60).length;
+  document.getElementById('statsStrip').innerHTML = `
+    <div class="stat"><div class="stat-label">Open Balance</div><div class="stat-value danger">${fmtMoney(totalOpen)}</div><div class="stat-sub">${open.length} invoices · ${new Set(open.map(r=>r.customer)).size} customers</div></div>
+    <div class="stat"><div class="stat-label">Critical &gt; 60 days</div><div class="stat-value">${critical}</div><div class="stat-sub">priority calls</div></div>
+    <div class="stat"><div class="stat-label">Promised to Pay</div><div class="stat-value">${fmtMoney(promised)}</div><div class="stat-sub">awaiting payment</div></div>
+    <div class="stat"><div class="stat-label">Marked Collected</div><div class="stat-value success">${fmtMoney(collected)}</div><div class="stat-sub">recorded as paid</div></div>
+  `;
+  document.getElementById('genDate').textContent = GEN_DATE_STR || '—';
+}
+
+function renderChips() {
+  const counts = {
+    all: RAW_DATA.length,
+    open: RAW_DATA.filter(r => !['paid','closed'].includes(getEntry(r.id).status)).length,
+    critical: RAW_DATA.filter(r => r.daysOverdue > 60 && !['paid','closed'].includes(getEntry(r.id).status)).length,
+    warning: RAW_DATA.filter(r => r.daysOverdue > 30 && r.daysOverdue <= 60 && !['paid','closed'].includes(getEntry(r.id).status)).length,
+    recent: RAW_DATA.filter(r => r.daysOverdue >= 1 && r.daysOverdue <= 30 && !['paid','closed'].includes(getEntry(r.id).status)).length,
+    pending: RAW_DATA.filter(r => getEntry(r.id).status === 'pending').length,
+    promised: RAW_DATA.filter(r => getEntry(r.id).status === 'promised').length,
+    noanswer: RAW_DATA.filter(r => ['noanswer','voicemail','emailsent'].includes(getEntry(r.id).status)).length,
+    paid: RAW_DATA.filter(r => ['paid','closed'].includes(getEntry(r.id).status)).length
+  };
+  const chips = [
+    { id: 'all', label: 'All' },
+    { id: 'open', label: 'Open' },
+    { id: 'critical', label: 'Critical (>60d)' },
+    { id: 'warning', label: '30–60 days' },
+    { id: 'recent', label: '1–30 days' },
+    { id: 'pending', label: 'Not yet called' },
+    { id: 'noanswer', label: 'No answer / Email' },
+    { id: 'promised', label: 'Promised' },
+    { id: 'paid', label: 'Collected' }
+  ];
+  document.getElementById('chipsRow').innerHTML = chips.map(c =>
+    `<button class="chip ${activeFilter===c.id?'active':''}" data-filter="${c.id}">${c.label}<span class="chip-count">${counts[c.id]}</span></button>`
+  ).join('');
+  document.querySelectorAll('.chip').forEach(el => {
+    el.addEventListener('click', () => { activeFilter = el.dataset.filter; render(); });
+  });
+}
+
+function render() {
+  renderStats();
+  renderChips();
+  const filtered = getFiltered();
+  const sorted = getSorted(filtered);
+  document.getElementById('resultsInfo').textContent =
+    `${filtered.length} invoice${filtered.length===1?'':'s'} · ${new Set(filtered.map(r=>r.customer)).size} customer${new Set(filtered.map(r=>r.customer)).size===1?'':'s'} · ${fmtMoney(filtered.reduce((s,r)=>s+r.amount,0))} total`;
+  const container = document.getElementById('resultsContainer');
+  if (sorted.length === 0) {
+    container.innerHTML = `<div class="empty"><h3>No matches</h3><p>Try clearing the search or selecting a different filter.</p></div>`;
+    return;
+  }
+  if (activeSort === 'customer') {
+    const groups = groupByCustomer(sorted);
+    container.innerHTML = [...groups.entries()].map(([cust, items]) => renderCustomerGroup(cust, items)).join('');
+  } else {
+    container.innerHTML = sorted.map(r => renderCustomerGroup(r.customer, [r])).join('');
+  }
+  attachRowHandlers();
+}
+
+function renderCustomerGroup(cust, items) {
+  const total = items.reduce((s,r) => s + r.amount, 0);
+  const sample = items[0];
+  return `
+    <div class="customer-group">
+      <div class="customer-header" data-cust="${escapeAttr(cust)}">
+        <div>
+          <div class="customer-name">${escapeHtml(cust)}</div>
+          <div class="customer-meta">${escapeHtml(sample.country || '—')} · ${items.length} invoice${items.length===1?'':'s'}</div>
+        </div>
+        <div></div>
+        <div class="customer-total">${fmtMoney(total)}</div>
+      </div>
+      <div class="customer-contact">
+        ${sample.phone ? `<div class="contact-item"><strong>Phone</strong><a href="tel:${escapeAttr(sample.phone)}">${escapeHtml(sample.phone)}</a></div>` : ''}
+        ${sample.mobile && sample.mobile !== sample.phone ? `<div class="contact-item"><strong>Mobile</strong><a href="tel:${escapeAttr(sample.mobile)}">${escapeHtml(sample.mobile)}</a></div>` : ''}
+        ${sample.email ? `<div class="contact-item"><strong>Email</strong><a href="mailto:${escapeAttr(sample.email)}">${escapeHtml(sample.email)}</a></div>` : ''}
+      </div>
+      <div class="invoices">${items.map(renderInvoiceRow).join('')}</div>
+    </div>`;
+}
+
+function renderInvoiceRow(r) {
+  const ud = getEntry(r.id);
+  const ob = overdueBadge(r.daysOverdue);
+  const si = statusInfo(ud.status);
+  const isExpanded = expandedSet.has(r.id);
+  const isDone = ['paid','closed'].includes(ud.status);
+  return `
+    <div class="invoice-row ${isExpanded?'expanded':''} ${isDone?'done':''}" data-id="${escapeAttr(r.id)}">
+      <div class="inv-num">${escapeHtml(r.invoiceNumber)}</div>
+      <div class="inv-date">${fmtDate(r.invoiceDate)}</div>
+      <div class="inv-date">${fmtDate(r.dueDate)}</div>
+      <div><span class="badge ${ob.cls}">${ob.label}</span></div>
+      <div><span class="badge ${si.cls}">${si.label}</span></div>
+      <div></div>
+      <div class="inv-amount">${fmtMoney(r.amount)}</div>
+      <div class="chevron">›</div>
+    </div>
+    <div class="invoice-detail ${isExpanded?'open':''}" data-detail="${escapeAttr(r.id)}">${renderDetailForm(r, ud)}</div>`;
+}
+
+function renderDetailForm(r, ud) {
+  const statusOpts = STATUSES.map(s => `<option value="${s.id}" ${ud.status===s.id?'selected':''}>${s.label}</option>`).join('');
+  return `
+    <div class="form-grid">
+      <div class="form-field"><label>Status</label><select data-field="status" data-id="${escapeAttr(r.id)}">${statusOpts}</select></div>
+      <div class="form-field"><label>Call date</label><input type="date" data-field="callDate" data-id="${escapeAttr(r.id)}" value="${escapeAttr(ud.callDate)}"></div>
+      <div class="form-field"><label>Spoke to</label><input type="text" data-field="spokeTo" data-id="${escapeAttr(r.id)}" value="${escapeAttr(ud.spokeTo)}" placeholder="Name of person"></div>
+      <div class="form-field"><label>Promise to pay</label><input type="date" data-field="promiseDate" data-id="${escapeAttr(r.id)}" value="${escapeAttr(ud.promiseDate)}"></div>
+    </div>
+    <div class="form-grid full">
+      <div class="form-field"><label>Notes &amp; outcome</label><textarea data-field="notes" data-id="${escapeAttr(r.id)}" placeholder="What was discussed, disputes, next steps…">${escapeHtml(ud.notes)}</textarea></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" data-action="markpaid" data-id="${escapeAttr(r.id)}">Mark as paid</button>
+      <button class="btn" data-action="markpromised" data-id="${escapeAttr(r.id)}">Mark as promised</button>
+      <button class="btn" data-action="clear" data-id="${escapeAttr(r.id)}">Clear notes</button>
+      <span class="saved-tag" data-saved="${escapeAttr(r.id)}">✓ Saved</span>
+    </div>`;
+}
+
+function attachRowHandlers() {
+  document.querySelectorAll('.invoice-row').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.invoice-detail')) return;
+      const id = el.dataset.id;
+      if (expandedSet.has(id)) expandedSet.delete(id); else expandedSet.add(id);
+      render();
+    });
+  });
+  document.querySelectorAll('.customer-header').forEach(el => {
+    el.addEventListener('click', () => {
+      const cust = el.dataset.cust;
+      const ids = RAW_DATA.filter(r => r.customer === cust).map(r => r.id);
+      const allExpanded = ids.every(id => expandedSet.has(id));
+      if (allExpanded) ids.forEach(id => expandedSet.delete(id));
+      else ids.forEach(id => expandedSet.add(id));
+      render();
+    });
+  });
+  document.querySelectorAll('.invoice-detail [data-field]').forEach(el => {
+    const handler = (e) => {
+      e.stopPropagation();
+      const id = el.dataset.id, field = el.dataset.field;
+      setEntry(id, { [field]: el.value });
+      flashSaved(id);
+      if (field === 'status') {
+        renderStats(); renderChips();
+        const row = document.querySelector(`.invoice-row[data-id="${CSS.escape(id)}"]`);
+        if (row) {
+          const si = statusInfo(el.value);
+          row.querySelectorAll('.badge')[1].outerHTML = `<span class="badge ${si.cls}">${si.label}</span>`;
+          row.classList.toggle('done', ['paid','closed'].includes(el.value));
+        }
+      }
+    };
+    el.addEventListener('change', handler);
+    el.addEventListener('input', handler);
+    el.addEventListener('click', e => e.stopPropagation());
+  });
+  document.querySelectorAll('.invoice-detail [data-action]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = el.dataset.id, action = el.dataset.action;
+      if (action === 'markpaid') setEntry(id, { status: 'paid' });
+      if (action === 'markpromised') setEntry(id, { status: 'promised' });
+      if (action === 'clear') { delete userData[id]; saveUserData(); }
+      render();
+      toast(action === 'clear' ? 'Notes cleared' : 'Updated');
+    });
+  });
+}
+
+function flashSaved(id) {
+  const el = document.querySelector(`[data-saved="${CSS.escape(id)}"]`);
+  if (!el) return;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 1200);
+}
+
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+function toast(msg, isError) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.toggle('error', !!isError);
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+// ===========================================================
+// EXCEL UPLOAD — parse a Zoho Books export client-side
+// ===========================================================
+function showLoader(show) { document.getElementById('loader').classList.toggle('show', !!show); }
+
+function getCellString(row, key) {
+  const v = row[key];
+  if (v == null || v === '') return '';
+  if (v instanceof Date) return v.toISOString().slice(0,10);
+  return String(v).trim();
+}
+
+function parseSheetDate(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) return v;
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+async function parseExcel(file) {
+  showLoader(true);
+  try {
+    const buffer = await file.arrayBuffer();
+    const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
+    const sheetNames = wb.SheetNames;
+
+    const invSheetName = sheetNames.find(n => /invoice/i.test(n)) || sheetNames[0];
+    const contactSheetName = sheetNames.find(n => /contact/i.test(n));
+
+    if (!invSheetName) throw new Error('No "Invoice" sheet found in file.');
+
+    const invRows = XLSX.utils.sheet_to_json(wb.Sheets[invSheetName], { defval: null });
+    const contactRows = contactSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[contactSheetName], { defval: null }) : [];
+
+    if (invRows.length === 0) throw new Error('Invoice sheet has no rows.');
+
+    // Verify required columns exist
+    const needed = ['Invoice Number','Customer Name','Due Date','Balance','Invoice Date'];
+    const missing = needed.filter(k => !(k in invRows[0]));
+    if (missing.length) throw new Error('Missing columns: ' + missing.join(', ') + '. Is this a Zoho Books invoice export?');
+
+    // Build contact lookup
+    const lookup = {};
+    for (const c of contactRows) {
+      const name = getCellString(c, 'Display Name');
+      if (!name) continue;
+      lookup[name] = {
+        phone: getCellString(c, 'Phone') || getCellString(c, 'MobilePhone') || getCellString(c, 'Billing Phone'),
+        mobile: getCellString(c, 'MobilePhone') || getCellString(c, 'Phone'),
+        email: getCellString(c, 'EmailID'),
+        country: getCellString(c, 'Billing Country')
+      };
+    }
+
+    // Filter (Balance > 0) + dedupe by Invoice Number
+    const seen = new Set();
+    const filtered = invRows.filter(r => {
+      const bal = parseFloat(r['Balance']);
+      if (!isFinite(bal) || bal <= 0) return false;
+      const num = String(r['Invoice Number'] || '').trim();
+      if (!num || seen.has(num)) return false;
+      seen.add(num);
+      return true;
+    });
+
+    const today = new Date(); today.setHours(0,0,0,0);
+    const records = filtered.map(r => {
+      const cust = String(r['Customer Name'] || '').trim();
+      const info = lookup[cust] || {};
+      const invDate = parseSheetDate(r['Invoice Date']);
+      const dueDate = parseSheetDate(r['Due Date']);
+      let daysOverdue = 0;
+      if (dueDate) {
+        const d = new Date(dueDate); d.setHours(0,0,0,0);
+        daysOverdue = Math.floor((today - d) / 86400000);
+      }
+      return {
+        id: String(r['Invoice Number']),
+        customer: cust,
+        country: info.country || getCellString(r, 'Billing Country'),
+        phone: info.phone || getCellString(r, 'Primary Contact Phone'),
+        mobile: info.mobile || getCellString(r, 'Primary Contact Mobile'),
+        email: info.email || getCellString(r, 'Primary Contact EmailID'),
+        invoiceNumber: String(r['Invoice Number']),
+        invoiceDate: invDate ? invDate.toISOString().slice(0,10) : '',
+        dueDate: dueDate ? dueDate.toISOString().slice(0,10) : '',
+        daysOverdue: daysOverdue,
+        amount: Math.round(parseFloat(r['Balance']) * 100) / 100,
+        currency: 'EUR',
+        originalStatus: getCellString(r, 'Invoice Status') || 'Open'
+      };
+    }).sort((a,b) => a.customer.toLowerCase().localeCompare(b.customer.toLowerCase()) || (a.dueDate||'').localeCompare(b.dueDate||''));
+
+    if (records.length === 0) {
+      throw new Error('No outstanding invoices found (all balances are 0 or negative).');
+    }
+
+    // Save to localStorage and update state
+    const today_str = new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' });
+    const payload = { records, genDate: today_str, fileName: file.name, loadedAt: new Date().toISOString() };
+    localStorage.setItem(DATA_KEY, JSON.stringify(payload));
+    RAW_DATA = records;
+    GEN_DATE_STR = today_str;
+    document.getElementById('dataSource').textContent = `Loaded: ${file.name}`;
+    expandedSet.clear();
+    render();
+    toast(`Loaded ${records.length} invoices from ${file.name}`);
+  } catch(err) {
+    console.error(err);
+    toast('Error: ' + err.message, true);
+  } finally {
+    showLoader(false);
+  }
+}
+
+function resetData() {
+  if (!confirm('Restore the default data shipped with the app? Your call notes will be kept.')) return;
+  localStorage.removeItem(DATA_KEY);
+  initialData();
+  render();
+  toast('Default data restored');
+}
+
+// ===========================================================
+// EXPORTS
+// ===========================================================
+function buildExportRows(filteredOnly) {
+  const rows = filteredOnly ? getSorted(getFiltered()) : RAW_DATA;
+  return rows.map(r => {
+    const ud = getEntry(r.id);
+    return {
+      'Customer Name': r.customer, 'Country': r.country,
+      'Phone': r.phone, 'Mobile': r.mobile, 'Email': r.email,
+      'Invoice #': r.invoiceNumber, 'Invoice Date': r.invoiceDate,
+      'Due Date': r.dueDate, 'Days Overdue': r.daysOverdue,
+      'Amount Due (EUR)': r.amount,
+      'Status': statusInfo(ud.status).label,
+      'Call Date': ud.callDate || '', 'Spoke To': ud.spokeTo || '',
+      'Promise to Pay': ud.promiseDate || '', 'Notes / Outcome': ud.notes || ''
+    };
+  });
+}
+
+function csvCell(v) {
+  if (v == null) return '';
+  const s = String(v);
+  return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function exportCSV(filteredOnly) {
+  const rows = buildExportRows(filteredOnly);
+  if (rows.length === 0) { toast('Nothing to export'); return; }
+  const headers = Object.keys(rows[0]);
+  const lines = [headers.join(',')];
+  for (const r of rows) lines.push(headers.map(h => csvCell(r[h])).join(','));
+  const csv = '\uFEFF' + lines.join('\r\n');
+  download(`Bloom_FollowUp_${dateStamp()}.csv`, csv, 'text/csv;charset=utf-8');
+  toast(`Exported ${rows.length} rows`);
+}
+
+function exportExcel() {
+  const rows = buildExportRows(false);
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Follow-Up');
+  XLSX.writeFile(wb, `Bloom_FollowUp_${dateStamp()}.xlsx`);
+  toast(`Exported ${rows.length} rows`);
+}
+
+function exportJSON() {
+  const data = { exportedAt: new Date().toISOString(), generatedAt: GEN_DATE_STR, invoices: RAW_DATA, userNotes: userData };
+  download(`Bloom_Backup_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  toast('Backup downloaded');
+}
+
+function dateStamp() {
+  const d = new Date();
+  return d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+}
+
+function download(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 100);
+}
+
+// ===========================================================
+// EVENT WIRING
+// ===========================================================
+const fileInput = document.getElementById('fileInput');
+const chooseFileBtn = document.getElementById('chooseFileBtn');
+const uploadZone = document.getElementById('uploadZone');
+
+chooseFileBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => { if (e.target.files[0]) parseExcel(e.target.files[0]); fileInput.value = ''; });
+
+['dragenter','dragover'].forEach(evt => uploadZone.addEventListener(evt, e => { e.preventDefault(); uploadZone.classList.add('drag-over'); }));
+['dragleave','drop'].forEach(evt => uploadZone.addEventListener(evt, e => { e.preventDefault(); uploadZone.classList.remove('drag-over'); }));
+uploadZone.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) parseExcel(f); });
+
+document.getElementById('resetDataBtn').addEventListener('click', resetData);
+document.getElementById('searchInput').addEventListener('input', e => { activeSearch = e.target.value; render(); });
+document.getElementById('sortSelect').addEventListener('change', e => { activeSort = e.target.value; render(); });
+document.getElementById('expandAllBtn').addEventListener('click', () => {
+  const filtered = getFiltered();
+  const allExpanded = filtered.every(r => expandedSet.has(r.id));
+  if (allExpanded) expandedSet.clear(); else filtered.forEach(r => expandedSet.add(r.id));
+  document.getElementById('expandAllBtn').textContent = allExpanded ? 'Expand all' : 'Collapse all';
+  render();
+});
+document.getElementById('resetNotesBtn').addEventListener('click', () => {
+  if (confirm('Clear ALL your saved call notes? This cannot be undone.')) {
+    userData = {}; saveUserData(); render();
+    toast('Notes cleared');
+  }
+});
+document.getElementById('exportBtn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('exportMenu').classList.toggle('open'); });
+document.addEventListener('click', () => document.getElementById('exportMenu').classList.remove('open'));
+document.querySelectorAll('#exportMenu button').forEach(b => {
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    const fmt = b.dataset.fmt;
+    document.getElementById('exportMenu').classList.remove('open');
+    if (fmt === 'csv-all') exportCSV(false);
+    if (fmt === 'csv-filtered') exportCSV(true);
+    if (fmt === 'excel') exportExcel();
+    if (fmt === 'json') exportJSON();
+    if (fmt === 'print') window.print();
+  });
+});
+
+initialData();
+render();
+</script>
+</body>
+</html>
